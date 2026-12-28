@@ -373,7 +373,12 @@ target, steps, acceptance criteria and caution.
   different clone or violation in the same change does not cancel a new
   one. A violation or cycle is identified by its units (directories), so
   moving a package that already breaks a rule or sits in a cycle counts as
-  a new one. Everything else (a
+  a new one. With no architecture rule configured, a unit that joins a
+  cycle the base already had (two or more units of the target's cycle were
+  in one cycle together before) is guidance: it added to coupling that was
+  there, and "Do this first" still lists it. A cycle the change started
+  fails, and with any architecture rule configured every new cycle unit
+  does. Everything else (a
   new callable modestly above the threshold, parameter and length debt,
   debt totals) is guidance in "Do this first", never a failure in this
   mode. A debt component that is `off` has no factors, so it cannot fail.

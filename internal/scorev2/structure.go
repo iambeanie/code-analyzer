@@ -52,11 +52,14 @@ type Block struct {
 //     is above complexity.blockNewAbove (default twice the threshold);
 //   - c: a duplication factor the change introduced or worsened: a new
 //     clone group, or a new member of one;
-//   - d: a rule violation or cycle factor the change introduced.
+//   - d: a rule violation or cycle factor the change introduced, but not a
+//     unit that joined a cycle the base already had when no architecture
+//     rule is configured (see joinedCycles): that is guidance.
 //
 // (c) and (d) follow what the change added, not the repository-wide gates,
 // whose net counts a removal elsewhere in the change can cancel.
-func (h callableHistory) structural(factors []Factor, after *Analysis) []Block {
+func (h callableHistory) structural(factors []Factor, before, after *Analysis) []Block {
+	joined := joinedCycles(before, after)
 	var out []Block
 	add := func(c string, f Factor, detail string) {
 		out = append(out, Block{Case: c, What: caseWhat[c], Location: f.Location, Detail: detail, ID: f.ID})
@@ -74,11 +77,51 @@ func (h callableHistory) structural(factors []Factor, after *Analysis) []Block {
 			}
 		case f.Kind == KindDuplicate:
 			add(CaseNewClone, f, f.Explanation)
-		case f.Kind == KindViolation, f.Kind == KindCycle:
+		case f.Kind == KindViolation, f.Kind == KindCycle && !joined[f.Module]:
 			add(CaseArchitecture, f, f.Explanation)
 		}
 	}
 	return out
+}
+
+// joinedCycles are the units of the target's cycles that the base already
+// had: a target cycle in which two or more units were in one cycle together
+// in the base. A unit new to such a cycle joined coupling that was there; it
+// did not start a cycle. With architecture rules configured the repository
+// has said what its structure is, and nothing is taken as joined.
+func joinedCycles(before, after *Analysis) map[string]bool {
+	if after.ruled {
+		return nil
+	}
+	was := map[string]int{} // unit → its base cycle
+	for i, comp := range before.Cycles {
+		for _, u := range comp {
+			was[u] = i + 1
+		}
+	}
+	joined := map[string]bool{}
+	for _, comp := range after.Cycles {
+		if !sharesCycle(comp, was) {
+			continue
+		}
+		for _, u := range comp {
+			joined[u] = true
+		}
+	}
+	return joined
+}
+
+// sharesCycle reports whether two units of comp were in one base cycle.
+func sharesCycle(comp []string, was map[string]int) bool {
+	seen := map[int]bool{}
+	for _, u := range comp {
+		c := was[u]
+		if c > 0 && seen[c] {
+			return true
+		}
+		seen[c] = true
+	}
+	return false
 }
 
 // past is the callable a target callable descends from, with a note when

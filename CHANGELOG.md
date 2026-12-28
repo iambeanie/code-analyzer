@@ -28,6 +28,15 @@ or releases.
   version is raised, so cached parse results are rebuilt. Reports of
   repositories with such methods lose those clone groups and their
   duplication debt.
+- **`fail-on structure`: joining a cycle that was already there is
+  guidance.** With no architecture rule configured, a unit that joins a
+  dependency cycle the base already had (two or more units of the target's
+  cycle shared a cycle before) no longer fails case (d); the cycle factor,
+  its debt and its "Do this first" line stay. A cycle the change started
+  still fails, and with any architecture rule configured every new cycle
+  unit does. In TypeScript, where units are directories and cycles are
+  legal, one large existing cycle failed every change that added a
+  component folder importing into it.
 - **Rust: a module and its submodules are no cycle.** An edge between a
   module file and one nested in it (a parent that re-exports or calls its
   submodule, a submodule that names its parent through `super::`, a module

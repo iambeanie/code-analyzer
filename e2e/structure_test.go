@@ -280,6 +280,39 @@ func TestStructureDelegationsAreNotClones(t *testing.T) {
 	}
 }
 
+// (d): with no architecture rule configured, a unit that joins a cycle the
+// base already had is guidance: the factor is listed and nothing blocks.
+// With a rule configured it fails, and so does a cycle the change started.
+func TestStructureJoinedCycle(t *testing.T) {
+	dir := t.TempDir()
+	git(t, dir, "init", "-q", "-b", "main")
+	use := func(pkg string, imports ...string) string {
+		body := "package " + pkg + "\n\nvar X = 1\n"
+		for _, to := range imports {
+			body += "\nimport \"example.com/m/" + to + "\"\n\nvar _ = " + to + ".X\n"
+		}
+		return body
+	}
+	gofile(t, dir, map[string]string{"go.mod": "module example.com/m\n\ngo 1.22\n", "a/a.go": use("a", "b"), "b/b.go": use("b", "a"),
+		"x/x.go": use("x"), "y/y.go": use("y")})
+	commitAll(t, dir, "base: a and b in a cycle")
+	gofile(t, dir, map[string]string{"b/b.go": use("b", "a", "c"), "c/c.go": use("c", "a")})
+	commitAll(t, dir, "c joins the cycle")
+	r := cli(t, "check", "--repo", dir, "--base", "HEAD~1", "--target", "HEAD", "--fail-on", "structure", "--no-cache")
+	if r.code != 0 || !strings.Contains(r.stdout, "unit is in a 3-unit dependency cycle") || strings.Contains(r.stdout, "Blocking") {
+		t.Errorf("joined an existing cycle: exit %d\n%s", r.code, r.stdout)
+	}
+	ruled := writeConfig(t, `{"configVersion": 1, "architecture": {"rules": [{"name": "x not y", "from": "x/**", "to": "y/**"}]}}`)
+	if got := strings.Join(blocking(t, dir, "HEAD~1", "HEAD", 3, "--config", ruled), ", "); got != "d c" {
+		t.Errorf("joined, with a rule configured: %q", got)
+	}
+	gofile(t, dir, map[string]string{"x/x.go": use("x", "y"), "y/y.go": use("y", "x")})
+	commitAll(t, dir, "x and y start a cycle")
+	if got := strings.Join(blocking(t, dir, "HEAD~1", "HEAD", 3), ", "); got != "d x, d y" {
+		t.Errorf("a new cycle: %q", got)
+	}
+}
+
 // A gate finding inside a function the change renamed is the same finding:
 // analyze does not report it as introduced. A second empty handler, added
 // in the same change, is.

@@ -319,8 +319,9 @@ type Analysis struct {
 	Violations []Violation
 	Cycles     [][]string
 
-	newAbove int // fail-on structure: new callables above this cognitive complexity fail
-	growth   int // fail-on structure: an existing hotspot fails when it grew by at least this
+	newAbove int  // fail-on structure: new callables above this cognitive complexity fail
+	growth   int  // fail-on structure: an existing hotspot fails when it grew by at least this
+	ruled    bool // architecture rules are configured: fail-on structure fails on every new cycle unit
 }
 
 // callable adds one callable's measurements and debt to its module: it is a
@@ -363,7 +364,7 @@ func (a *Analysis) on(component string, excess int) int {
 func Analyze(snap *index.Snapshot, cfg *config.Config, w Weights) *Analysis {
 	m := &measurer{snap: snap, cfg: cfg, units: map[string]*Unit{}, a: &Analysis{Weights: w, Thresholds: Thresholds{
 		HotspotCognitive: cfg.Complexity.HotspotCognitive, MaxParameters: cfg.Complexity.MaxParameters,
-		MaxLines: cfg.Complexity.MaxLines, MinTokens: cfg.Duplication.MinTokens}, newAbove: cfg.Complexity.NewAbove(), growth: cfg.Complexity.Growth()}}
+		MaxLines: cfg.Complexity.MaxLines, MinTokens: cfg.Duplication.MinTokens}, newAbove: cfg.Complexity.NewAbove(), growth: cfg.Complexity.Growth(), ruled: len(cfg.Architecture.Rules) > 0}}
 	for _, c := range config.DebtComponents {
 		if cfg.DebtOff(c) {
 			m.a.Off = append(m.a.Off, c)
