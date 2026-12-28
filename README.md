@@ -640,7 +640,7 @@ How it differs from the Claude Code hook
 | Tally (`codeeval/raised.jsonl` in the common git dir), only when the configuration turns it on | under the session id | under `LEGATO_EXECUTION_ID`; a sandbox that cannot write there loses the line, never the check |
 | A stop after a block (`stop_hook_active`) | passes | is checked again; Legato caps blocks at 3 per turn and 20 per session |
 | Checks | quick, and broad in the background | quick only: Legato kills a hook's processes |
-| Off switch | `CODEEVAL_HOOK=off` | Legato's Settings > Agents > Managed hooks |
+| Off switch | `CODEEVAL_HOOK=off`, or a session's own `stop-off` file | Legato's Settings > Agents > Managed hooks |
 | Approved pull request | tells the user, does not block | does not block; Legato does not show the message yet |
 
 Both keep the fingerprint rule (the same failure never blocks twice) and

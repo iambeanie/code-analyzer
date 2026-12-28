@@ -64,6 +64,13 @@
 #   - at most CODEEVAL_HOOK_MAX_BLOCKS blocks per session (default 3);
 #   - it does not block once the pull request is approved (see above);
 #   - CODEEVAL_HOOK=off disables it;
+#   - a session can switch it off for itself, which the environment cannot do
+#     from inside a running session: an empty file
+#     <git-common-dir>/codeeval/<session_id>/stop-off makes every stop of that
+#     session exit 0 at once (no check, no state, no background run). It is
+#     for an agent workflow that runs the same check as a step of its own.
+#     The common directory, so the mark holds from any worktree of the
+#     repository; a resume or compact keeps it, a new start clears it;
 #   - a false positive can be suppressed in code with a reasoned comment
 #     `codeeval-ignore <rule-id>: <reason>` (listed in reports, not hidden).
 # State is per Claude session, in <git-dir>/codeeval/<session_id>/:
@@ -93,6 +100,8 @@ cd "$repo" 2>/dev/null || exit 0
 git rev-parse --is-inside-work-tree >/dev/null 2>&1 || exit 0
 gitdir=$(git rev-parse --absolute-git-dir)
 sid=$(printf '%s' "$input" | sed -n 's/.*"session_id"[[:space:]]*:[[:space:]]*"\([A-Za-z0-9_-]*\)".*/\1/p' | head -1)
+# The session marked itself: it runs the check as a step of its own.
+[ -n "$sid" ] && [ -e "$(git rev-parse --git-common-dir)/codeeval/$sid/stop-off" ] && exit 0
 dir="$gitdir/codeeval/${sid:-default}"
 mkdir -p "$dir" || exit 0
 valid() { [ -n "$1" ] && git rev-parse -q --verify "$1^{commit}" >/dev/null 2>&1; }

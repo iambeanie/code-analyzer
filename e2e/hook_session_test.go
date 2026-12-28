@@ -396,3 +396,91 @@ func TestStopHookBroadCoversCommitsMadeWhileItRan(t *testing.T) {
 		t.Errorf("stop 4 should report the committed unused helper from the broad run: %d\n%s", r.code, r.stderr)
 	}
 }
+
+// mark switches the Stop hook off for a session the way the session itself
+// does: an empty stop-off file in its folder in the common git directory,
+// found from dir, which may be any worktree of the clone.
+func (h *hookRepo) mark(dir, session string) string {
+	h.t.Helper()
+	folder := filepath.Join(git(h.t, dir, "rev-parse", "--path-format=absolute", "--git-common-dir"), "codeeval", session)
+	if err := os.MkdirAll(folder, 0o755); err != nil {
+		h.t.Fatal(err)
+	}
+	file := filepath.Join(folder, "stop-off")
+	if err := os.WriteFile(file, nil, 0o644); err != nil {
+		h.t.Fatal(err)
+	}
+	return file
+}
+
+// A session that marked itself is not checked when it stops; another session
+// in the same checkout, with the same failing change, still is.
+func TestStopHookSkipsASessionThatMarkedItself(t *testing.T) {
+	h := newHookRepo(t, "rename", "base", "CODEEVAL_DEBT_FAIL_ON=net-debt", "CODEEVAL_DEBT_BUDGET=0")
+	h.start("A", "startup")
+	h.start("B", "startup")
+	h.addOnePoint(false)
+	file := h.mark(h.dir, "A")
+	if r := h.stop("A"); r.code != 0 || r.stdout != "" || r.stderr != "" {
+		t.Errorf("a marked session's stop should pass in silence: %d\n%s%s", r.code, r.stdout, r.stderr)
+	}
+	if got := h.state("A", "checked-base") + h.state("A", "hook-state"); got != "" {
+		t.Errorf("a marked session's stop should write no state, got %q", got)
+	}
+	if r := h.stop("B"); r.code != 2 {
+		t.Errorf("A's mark must not switch B's check off: %d\n%s", r.code, r.stderr)
+	}
+	// A resume or compact keeps the mark and says the check is off.
+	if r := h.start("A", "compact"); !strings.Contains(r.stdout, "Stop check is off for this session") {
+		t.Errorf("a compacted marked session should be told its check is off:\n%s", r.stdout)
+	}
+	if r := h.stop("A"); r.code != 0 {
+		t.Errorf("the mark should hold after a compact: %d\n%s", r.code, r.stderr)
+	}
+	// Without the mark the same change blocks: from the session's own start.
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	if r := h.stop("A"); r.code != 2 {
+		t.Errorf("an unmarked session should be checked again: %d\n%s", r.code, r.stderr)
+	}
+	// A new start clears the mark.
+	h.mark(h.dir, "A")
+	if r := h.start("A", "startup"); strings.Contains(r.stdout, "Stop check is off") {
+		t.Errorf("a new start should clear the mark:\n%s", r.stdout)
+	}
+	if _, err := os.Stat(file); err == nil {
+		t.Error("stop-off is still there after a new start")
+	}
+}
+
+// The mark is made from wherever the agent stands: a linked worktree's mark
+// switches off the stop of the session whose project is the main checkout,
+// and the other way round.
+func TestStopHookMarkHoldsAcrossWorktrees(t *testing.T) {
+	h := newHookRepo(t, "rename", "base", "CODEEVAL_DEBT_FAIL_ON=net-debt", "CODEEVAL_DEBT_BUDGET=0")
+	wt := filepath.Join(t.TempDir(), "wt")
+	h.git("worktree", "add", "-q", "-b", "side", wt)
+	h.start("A", "startup")
+	h.addOnePoint(false)
+	h.mark(wt, "A")
+	if r := h.stop("A"); r.code != 0 {
+		t.Errorf("a mark made in a linked worktree should hold in the main checkout: %d\n%s", r.code, r.stderr)
+	}
+	// A session whose project is the linked worktree, marked from the main checkout.
+	git(t, wt, "checkout", "-q", "wrapper", "--", ".")
+	inWt := "CLAUDE_PROJECT_DIR=" + wt
+	h.run("codeeval-session-base.sh", `{"session_id":"C","source":"startup"}`, inWt)
+	stop := func() run {
+		return h.run("codeeval-stop-analyze.sh", `{"session_id":"C","stop_hook_active":false}`, inWt)
+	}
+	if r := stop(); r.code != 2 {
+		t.Fatalf("the worktree's unmarked session should block: %d\n%s", r.code, r.stderr)
+	}
+	// A fresh session for the same change: C's failure has been shown.
+	h.run("codeeval-session-base.sh", `{"session_id":"D","source":"startup"}`, inWt)
+	h.mark(h.dir, "D")
+	if r := h.run("codeeval-stop-analyze.sh", `{"session_id":"D","stop_hook_active":false}`, inWt); r.code != 0 {
+		t.Errorf("a mark made in the main checkout should hold in a linked worktree: %d\n%s", r.code, r.stderr)
+	}
+}

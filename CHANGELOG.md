@@ -8,6 +8,21 @@ or releases.
 
 ## Unreleased
 
+- **Claude Code Stop hook: a session can switch it off for itself.** An
+  empty file `<git-common-dir>/codeeval/<session_id>/stop-off` makes every
+  stop of that session exit 0 at once, with no check, state or background
+  run; `CODEEVAL_HOOK=off` could only be set in the environment, before the
+  session began. It is for an agent workflow that runs the quick check as a
+  step of its own. The session id is `CLAUDE_CODE_SESSION_ID`, the mark
+  holds from any worktree of the repository, a resume or compact keeps it
+  (and `SessionStart` says the check is off), a new start clears it, and
+  other sessions are checked as before
+  ([Analyze Stop hook](integrations/claude-code/README.md#analyze-stop-hook-session-wide)).
+  Installed hooks change only when `codeeval hook install` is run again.
+- **`codeeval-complexity` skill.** It names the five measured languages
+  (it said Go and TypeScript), and a won't-fix note goes where the change
+  is reviewed: the pull request description, or the commit message when
+  there is no pull request.
 - **A renamed function keeps its findings.** A defect finding's key starts
   with its enclosing symbol, so renaming a function resolved each finding
   inside it and introduced it again, and an unchanged empty `catch` failed

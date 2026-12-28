@@ -7,7 +7,8 @@ project](#install-into-a-project)); the skill is copied by hand (below).
 ## Skill
 
 Copy `skills/codeeval-complexity/` into a project's `.claude/skills/` (or your
-user skills directory). Claude then uses it when asked to check a PR for
+user skills directory), or symlink it there from a checkout of this
+repository; the link then says what that checkout's branch says. Claude then uses it when asked to check a PR for
 complexity, reduce debt in a module, or respond to the hook below.
 
 ## Stop hook
@@ -185,6 +186,23 @@ checked too:
   - It blocks at most `CODEEVAL_HOOK_MAX_BLOCKS` times per session
     (default 3). A stop that reports both tiers counts as one block.
   - `CODEEVAL_HOOK=off` disables it.
+  - A session can switch it off for itself, which the environment cannot do
+    from inside a running session. It is for an agent workflow that runs the
+    same quick check as a step of its own, where the Stop hook would check
+    the wrong checkout or several pieces of work at once. The session
+    creates an empty `stop-off` file in its folder in the common git
+    directory, from any worktree of the repository:
+
+    ```bash
+    d="$(git rev-parse --path-format=absolute --git-common-dir)/codeeval/${CLAUDE_CODE_SESSION_ID:?}" && mkdir -p "$d" && : > "$d/stop-off"
+    ```
+
+    Claude Code sets `CLAUDE_CODE_SESSION_ID` for every command a session
+    runs; it is the `session_id` the hooks are given. Every stop of that
+    session then exits 0 at once: no check, no state, no background run. A
+    resume or compact keeps the mark, and `SessionStart` then says the check
+    is off; a new start clears it, and so does deleting the file. Other
+    sessions in the same repository are checked as before.
   - False positives can be suppressed with a reasoned
     `codeeval-ignore <rule>: <reason>` comment, which reports list.
 - **Untracked files:** they are checked by default (`--untracked`), except

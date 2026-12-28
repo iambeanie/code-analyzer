@@ -5,7 +5,8 @@ description: Check a change or a module for complexity, parameter, length, dupli
 
 # Checking and fixing complexity with codeeval
 
-codeeval measures structure read-only (Go and TypeScript). It never runs code,
+codeeval measures structure read-only (Go, TypeScript, C#, Kotlin and Rust;
+other languages are not measured). It never runs code,
 so behaviour must be protected by tests. Its numbers are an uncalibrated
 structural proxy: use them to find and verify work, not as a target to game.
 
@@ -74,8 +75,11 @@ what set it. `--format json` gives a stable schema (`codeeval.check/v2`,
    factors should appear, and the cognitive complexity of the changed
    callables should not rise. Run the project's tests.
 4. Stop when the check passes, or when the remaining factors are justified. In
-   that case, write a short won't-fix note (factor, reason) in the PR
-   description instead of forcing a change.
+   that case, write a short won't-fix note (factor, reason) where the change
+   is reviewed instead of forcing a change: the pull request description, or
+   the commit message when the work lands without a pull request. A workflow
+   with its own rule for a won't-fix (who accepts it, where it is recorded)
+   goes by that rule.
 
 ## Workflow: reducing debt in a module or path
 

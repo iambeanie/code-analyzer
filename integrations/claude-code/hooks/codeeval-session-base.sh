@@ -10,6 +10,10 @@
 # never pruned: a folder's mtime is not its last use, and each holds a few
 # small files.
 #
+# A session that marked itself (the Stop hook's stop-off file, in the common
+# git directory) is told so when it resumes or compacts; a new start clears
+# the mark.
+#
 # Environment (optional, as for the Stop hook): CODEEVAL_BIN, CODEEVAL_CONFIG,
 # CODEEVAL_DEBT_FAIL_ON, CODEEVAL_DEBT_BUDGET.
 set -u
@@ -21,6 +25,10 @@ sid=$(printf '%s' "$input" | sed -n 's/.*"session_id"[[:space:]]*:[[:space:]]*"\
 dir="$gitdir/codeeval/${sid:-default}"
 mkdir -p "$dir" || exit 0
 file="$dir/session-base"
+off="$(git rev-parse --git-common-dir)/codeeval/${sid:-default}/stop-off"
+resumed=""
+printf '%s' "$input" | grep -Eq '"source"[[:space:]]*:[[:space:]]*"(resume|compact)"' && resumed=1
+[ -n "$resumed" ] || rm -f "$off"   # a new start clears the mark
 
 # The pre-push check, printed to the agent's context: the quick tier of the
 # Stop hook's check against the branch's merge base, with the same settings.
@@ -28,7 +36,11 @@ q() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
 upstream=$(git symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null || echo origin/main)
 cmd="$(q "${CODEEVAL_BIN:-codeeval}") analyze --base \"\$(git merge-base HEAD $upstream)\" --working-tree --checks quick --debt-fail-on ${CODEEVAL_DEBT_FAIL_ON:-structure} --debt-budget ${CODEEVAL_DEBT_BUDGET:-10}"
 [ -n "${CODEEVAL_CONFIG:-}" ] && cmd="$cmd --config $(q "$CODEEVAL_CONFIG")"
-echo "CodeEval checks this session's changes when you stop (experimental scoring). Run the same quick check yourself before you push or open a pull request, so a finding never arrives after review (exit 3 = findings):"
+if [ -n "$sid" ] && [ -e "$off" ]; then
+  echo "CodeEval's Stop check is off for this session: it marked itself ($off), so nothing is checked when you stop (experimental scoring). Run the quick check yourself, as the step that marked it says, and before you push or open a pull request (exit 3 = findings):"
+else
+  echo "CodeEval checks this session's changes when you stop (experimental scoring). Run the same quick check yourself before you push or open a pull request, so a finding never arrives after review (exit 3 = findings):"
+fi
 echo "  $cmd"
 # The bar, before any code is written.
 cat <<'BAR'
@@ -38,9 +50,7 @@ What blocks a stop: an existing function that grows as a hotspot (cognitive comp
 Everything else (a new function a little above 15, many parameters, a long function, the debt total) is guidance, listed under "Do this first".
 BAR
 
-if printf '%s' "$input" | grep -Eq '"source"[[:space:]]*:[[:space:]]*"(resume|compact)"' && [ -s "$file" ]; then
-  exit 0
-fi
+[ -n "$resumed" ] && [ -s "$file" ] && exit 0
 git rev-parse HEAD > "$file" 2>/dev/null || true
 rm -f "$dir/checked-base" "$dir/broad-base" "$dir/config-base" "$dir/hook-state" "$dir/hook-state.blocks" "$dir/judged" "$dir/judged-base" "$dir/vote-hint"
 # A background check from an earlier start of this session describes another change.
