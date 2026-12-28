@@ -37,7 +37,7 @@ type Adapter struct{ language *sitter.Language }
 func New() *Adapter { return &Adapter{language: sitter.NewLanguage(tscs.Language())} }
 
 func (a *Adapter) ID() string           { return "csharp" }
-func (a *Adapter) Version() string      { return "cs-adapter/3+tree-sitter-c-sharp/0.23.5" }
+func (a *Adapter) Version() string      { return "cs-adapter/4+tree-sitter-c-sharp/0.23.5" }
 func (a *Adapter) Extensions() []string { return []string{".cs"} }
 
 func (a *Adapter) Capabilities() map[lang.Capability]string {
@@ -280,7 +280,7 @@ func (p *fileParser) callable(fn, span *sitter.Node, name, container string, exp
 	sitterutil.Measure(body, 0, m, measureSpec)
 	m.Cognitive = sitterutil.Cognitive(body, p.src, name, cognitiveSpec)
 	m.Cyclomatic = 1 + m.Decisions
-	sym.Metrics = m
+	sym.Metrics, sym.Delegates = m, sitterutil.Delegates(body, m, "invocation_expression")
 	sym.InErrorRegion = p.errs.In(sym.StartLine, sym.EndLine)
 	p.pf.Symbols = append(p.pf.Symbols, sym)
 }

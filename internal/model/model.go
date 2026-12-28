@@ -88,6 +88,10 @@ type Symbol struct {
 	StructFP string   `json:"structFP,omitempty"`
 	Tokens   int      `json:"tokens"`
 	MinHash  []uint64 `json:"minHash,omitempty"`
+	// Delegates marks a callable whose whole body is one call to another
+	// (sitterutil.Delegates). Duplication does not compare it: two such
+	// bodies of the same shape are no copy to merge.
+	Delegates bool `json:"delegates,omitempty"`
 
 	InErrorRegion bool `json:"inErrorRegion,omitempty"`
 

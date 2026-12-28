@@ -253,6 +253,33 @@ func commitAll(t *testing.T, dir, msg string) {
 	git(t, dir, "commit", "-q", "-m", msg)
 }
 
+// delegate is a one-line method that hands its arguments to another, some
+// 50 tokens long: above the clone floor, and the same shape as every other.
+func delegate(name string) string {
+	return "\nfunc (s *S) " + name + "(ctx Ctx, study, attempt string, who Identity, req Request, opts Options) (Result, error) {\n" +
+		"\treturn s.inner." + name + "Once(ctx, study, attempt, who, req, opts, \"" + name + "\", 3)\n}\n"
+}
+
+// (c): methods that only delegate share a shape and nothing to merge, so
+// they are no clone group however many tokens their parameters make them.
+// Copies with a body of their own, added beside them, still fail.
+func TestStructureDelegationsAreNotClones(t *testing.T) {
+	dir := t.TempDir()
+	git(t, dir, "init", "-q", "-b", "main")
+	gofile(t, dir, map[string]string{"go.mod": "module example.com/m\n\ngo 1.22\n", "s/s.go": "package s\n"})
+	commitAll(t, dir, "base")
+	gofile(t, dir, map[string]string{"s/s.go": "package s\n" + delegate("Abandon") + delegate("Checkout")})
+	commitAll(t, dir, "two delegations")
+	if got := blocking(t, dir, "HEAD~1", "HEAD", 0); len(got) != 0 {
+		t.Errorf("delegations: %v", got)
+	}
+	gofile(t, dir, map[string]string{"s/s.go": "package s\n" + delegate("Abandon") + delegate("Checkout") + straight("CopyA", 20) + straight("CopyB", 20)})
+	commitAll(t, dir, "two copies")
+	if got := strings.Join(blocking(t, dir, "HEAD~1", "HEAD", 3), ", "); got != "c CopyA" {
+		t.Errorf("real copies beside delegations: %q", got)
+	}
+}
+
 // A gate finding inside a function the change renamed is the same finding:
 // analyze does not report it as introduced. A second empty handler, added
 // in the same change, is.

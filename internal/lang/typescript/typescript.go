@@ -41,7 +41,7 @@ func New() *Adapter {
 }
 
 func (a *Adapter) ID() string           { return "typescript" }
-func (a *Adapter) Version() string      { return "ts-adapter/3+tree-sitter-typescript/0.23.2" }
+func (a *Adapter) Version() string      { return "ts-adapter/4+tree-sitter-typescript/0.23.2" }
 func (a *Adapter) Extensions() []string { return []string{".ts", ".tsx", ".mts", ".cts"} }
 
 func (a *Adapter) Capabilities() map[lang.Capability]string {
@@ -248,6 +248,7 @@ func (p *fileParser) callable(fn, span *sitter.Node, name, container string, exp
 	if body != nil {
 		p.measure(body, 0, m)
 		m.Cognitive = sitterutil.Cognitive(body, p.src, sym.Name, cognitiveSpec)
+		sym.Delegates = sitterutil.Delegates(body, m, "call_expression")
 	}
 	m.Cyclomatic = 1 + m.Decisions
 	sym.Metrics = m

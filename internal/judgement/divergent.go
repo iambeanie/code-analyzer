@@ -104,7 +104,7 @@ func (cl *clones) left(group []*model.Symbol, b *model.Symbol) []Place {
 func byStructure(snap *index.Snapshot, dup config.Duplication) map[string][]*model.Symbol {
 	all := map[string][]*model.Symbol{}
 	for _, s := range snap.Symbols {
-		if s.Callable() && s.StructFP != "" && s.Tokens >= dup.MinTokens && !s.InErrorRegion && fingerprinted(snap.Files[s.File], dup) {
+		if s.Callable() && !s.Delegates && s.StructFP != "" && s.Tokens >= dup.MinTokens && !s.InErrorRegion && fingerprinted(snap.Files[s.File], dup) {
 			all[cloneKey(s)] = append(all[cloneKey(s)], s)
 		}
 	}

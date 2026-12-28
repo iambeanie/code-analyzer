@@ -38,7 +38,7 @@ func New() *Adapter {
 }
 
 func (a *Adapter) ID() string           { return "go" }
-func (a *Adapter) Version() string      { return "go-adapter/5+tree-sitter-go/0.25.0" }
+func (a *Adapter) Version() string      { return "go-adapter/6+tree-sitter-go/0.25.0" }
 func (a *Adapter) Extensions() []string { return []string{".go"} }
 
 func (a *Adapter) Capabilities() map[lang.Capability]string {
@@ -230,6 +230,7 @@ func (p *fileParser) function(n *sitter.Node, container string) {
 	if body := n.ChildByFieldName("body"); body != nil {
 		p.measure(body, 0, m)
 		m.Cognitive = sitterutil.Cognitive(body, p.src, sym.Name, cognitiveSpec)
+		sym.Delegates = sitterutil.Delegates(body, m, "call_expression")
 	}
 	m.Cyclomatic = 1 + m.Decisions
 	sym.Metrics = m

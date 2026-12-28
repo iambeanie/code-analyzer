@@ -41,7 +41,7 @@ type Adapter struct{ language *sitter.Language }
 func New() *Adapter { return &Adapter{language: sitter.NewLanguage(tskt.Language())} }
 
 func (a *Adapter) ID() string           { return "kotlin" }
-func (a *Adapter) Version() string      { return "kt-adapter/2+tree-sitter-kotlin/1.1.0" }
+func (a *Adapter) Version() string      { return "kt-adapter/3+tree-sitter-kotlin/1.1.0" }
 func (a *Adapter) Extensions() []string { return []string{".kt", ".kts"} }
 
 func (a *Adapter) Capabilities() map[lang.Capability]string { return maps.Clone(capabilities) }
@@ -503,7 +503,7 @@ func (p *fileParser) callable(decl *sitter.Node, name, container string, exporte
 	}
 	m.Cognitive = sitterutil.Cognitive(body, p.src, name, p.spec)
 	m.Cyclomatic = 1 + m.Decisions
-	sym.Metrics = m
+	sym.Metrics, sym.Delegates = m, sitterutil.Delegates(body, m, "call_expression")
 	sym.InErrorRegion = p.errs.In(sym.StartLine, sym.EndLine)
 	p.pf.Symbols = append(p.pf.Symbols, sym)
 }

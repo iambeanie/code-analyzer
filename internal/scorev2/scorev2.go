@@ -460,10 +460,11 @@ func (m *measurer) callables() {
 }
 
 // duplicable: duplication compares this callable. It is the same population
-// as the v1 duplication analyzer's.
+// as the v1 duplication analyzer's, less the callables that only delegate:
+// one call each, they share a shape and nothing that could be merged.
 func (m *measurer) duplicable(s *model.Symbol) bool {
 	f, dup := m.snap.Files[s.File], m.cfg.Duplication
-	if !s.Callable() || s.Tokens < dup.MinTokens || s.InErrorRegion || f == nil || !f.Supported() || !lang.Has(f.Adapter, lang.CapFingerprints) {
+	if !s.Callable() || s.Delegates || s.Tokens < dup.MinTokens || s.InErrorRegion || f == nil || !f.Supported() || !lang.Has(f.Adapter, lang.CapFingerprints) {
 		return false
 	}
 	return f.Class == model.ClassSource || dup.IncludeTests && f.Class == model.ClassTest

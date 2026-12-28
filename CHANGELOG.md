@@ -16,6 +16,18 @@ or releases.
   now one finding that persists. A second finding of the same kind, a
   different finding in the renamed function, and findings whose key names
   no symbol are introduced as before.
+- **Callables that only delegate are no clones.** A callable whose whole
+  body is one call (returned, awaited or bare, at most one statement, the
+  callee not itself a call's result) is left out of duplication: exact and
+  structural clone groups, their debt, `fail-on structure` case (c) and
+  `divergent-clone`. Two one-line methods that pass their arguments on
+  were a clone group once their parameters reached `duplication.minTokens`
+  (40), with nothing to merge. The floor is unchanged, and a chain
+  (`xs.filter(f).map(g)`), a second statement or a body that computes is
+  compared as before. Go, TypeScript, C#, Kotlin and Rust; every adapter
+  version is raised, so cached parse results are rebuilt. Reports of
+  repositories with such methods lose those clone groups and their
+  duplication debt.
 - **Rust: a module and its submodules are no cycle.** An edge between a
   module file and one nested in it (a parent that re-exports or calls its
   submodule, a submodule that names its parent through `super::`, a module

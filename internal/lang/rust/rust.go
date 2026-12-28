@@ -43,7 +43,7 @@ type Adapter struct{ language *sitter.Language }
 func New() *Adapter { return &Adapter{language: sitter.NewLanguage(tsrust.Language())} }
 
 func (a *Adapter) ID() string           { return "rust" }
-func (a *Adapter) Version() string      { return "rust-adapter/7+tree-sitter-rust/0.24.2" }
+func (a *Adapter) Version() string      { return "rust-adapter/8+tree-sitter-rust/0.24.2" }
 func (a *Adapter) Extensions() []string { return []string{".rs"} }
 
 // capabilities are what the adapter extracts, with how faithfully.
@@ -341,7 +341,7 @@ func (p *fileParser) function(n *sitter.Node, container, kind string, exported b
 	sitterutil.Measure(body, 0, m, measureSpec)
 	m.Cognitive = sitterutil.Cognitive(body, p.src, name, cognitiveSpec)
 	m.Cyclomatic = 1 + m.Decisions
-	sym.Metrics = m
+	sym.Metrics, sym.Delegates = m, sitterutil.Delegates(body, m, "call_expression")
 	sym.InErrorRegion = p.errs.In(sym.StartLine, sym.EndLine)
 	p.add(n, sym)
 }

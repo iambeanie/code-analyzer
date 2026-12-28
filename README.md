@@ -238,7 +238,7 @@ each module (Go package):
 | complexity | Σ max(0, cognitive − H): debt exactly when a callable is a hotspot (cognitive above H = 15) | 1 per point |
 | parameters | Σ max(0, parameters − P)² per callable, P = 4, the receiver not counted | 1 per unit (5 parameters owe 1, 6 owe 4, 7 owe 9, 8 owe 16) |
 | length | Σ max(0, lines − L), L = 80 | 1 per 10 lines |
-| duplication | redundant tokens in structural clone groups (each member carries (n−1)/n of its tokens) | 1 per 20 tokens |
+| duplication | redundant tokens in structural clone groups (each member carries (n−1)/n of its tokens); a callable that only delegates (one call, returned, awaited or bare, in at most one statement) is in no group | 1 per 20 tokens |
 | architecture | configured-rule-violating edges, units inside dependency cycles | 10 per edge, 20 per unit |
 
 Properties: module debts **sum** to codebase debt; deltas are after − before
