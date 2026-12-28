@@ -8,6 +8,14 @@ or releases.
 
 ## Unreleased
 
+- **A renamed function keeps its findings.** A defect finding's key starts
+  with its enclosing symbol, so renaming a function resolved each finding
+  inside it and introduced it again, and an unchanged empty `catch` failed
+  the change as a new gate finding. A resolved finding and an introduced
+  one of the same rule and file whose keys differ only in that symbol are
+  now one finding that persists. A second finding of the same kind, a
+  different finding in the renamed function, and findings whose key names
+  no symbol are introduced as before.
 - **Rust: a module and its submodules are no cycle.** An edge between a
   module file and one nested in it (a parent that re-exports or calls its
   submodule, a submodule that names its parent through `super::`, a module

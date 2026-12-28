@@ -40,14 +40,44 @@ func TestRegistryValidation(t *testing.T) {
 }
 
 func TestCompareIsLineIndependentMultiset(t *testing.T) {
-	f := func(key string, line int) Finding {
-		return Finding{Rule: "dead-code/x", File: "a.go", Key: key, Line: line, Severity: Gate}
+	f := func(rule, key string, line int) Finding {
+		return Finding{Rule: rule, File: "a.go", Key: key, Line: line, Severity: Gate}
 	}
-	before := []Finding{f("a", 10), f("b", 20), f("b", 30)}
-	after := []Finding{f("a", 15), f("b", 25), f("c", 40)}
+	before := []Finding{f("dead-code/x", "a", 10), f("dead-code/x", "b", 20), f("dead-code/y", "b", 30)}
+	after := []Finding{f("dead-code/x", "a", 15), f("dead-code/x", "b", 25), f("dead-code/x", "c", 40)}
 	in, out, same := Compare(before, after)
 	if same != 2 || len(in) != 1 || in[0].Key != "c" || in[0].Change != "introduced" || len(out) != 1 || out[0].Key != "b" || out[0].Change != "resolved" {
 		t.Fatalf("introduced %+v resolved %+v persisting %d", in, out, same)
+	}
+}
+
+// A renamed function changes the key of each finding inside it. A resolved
+// and an introduced finding of one rule and file whose keys differ only in
+// the symbol are one finding that moved. Another finding in the renamed
+// function, a second one of the same kind, another file's, and a finding
+// whose key names no symbol are still introduced.
+func TestCompareTakesARenamedSymbolsFindingAsMoved(t *testing.T) {
+	f := func(rule, file, symbol, rest string) Finding {
+		return Finding{Rule: rule, File: file, Symbol: symbol, Key: symbol + "|" + rest, Severity: Gate}
+	}
+	const empty, guard = "lost-errors/empty-handler", "guardrails/relaxed"
+	relaxed := Finding{Rule: guard, File: "lint.json", Key: "disable|a", Severity: Gate}
+	before := []Finding{f(empty, "a.cs", "RetryConflict", "empty-catch"), relaxed}
+	in, out, same := Compare(before, []Finding{f(empty, "a.cs", "Idempotent", "empty-catch"), relaxed})
+	if len(in) != 0 || len(out) != 0 || same != 2 {
+		t.Fatalf("renamed: introduced %+v resolved %+v persisting %d", in, out, same)
+	}
+	invalid := Finding{Rule: guard, File: "lint.json", Key: "disable|b", Severity: Gate}
+	after := []Finding{f(empty, "a.cs", "Idempotent", "empty-catch"), f(empty, "a.cs", "Other", "empty-catch"),
+		f(empty, "a.cs", "Idempotent", "empty-then:p"), f(empty, "b.cs", "New", "empty-catch"), invalid}
+	in, out, same = Compare(before, after)
+	var got []string
+	for _, x := range in {
+		got = append(got, x.File+" "+x.Key)
+	}
+	want := "a.cs Idempotent|empty-then:p, a.cs Other|empty-catch, b.cs New|empty-catch, lint.json disable|b"
+	if strings.Join(got, ", ") != want || len(out) != 1 || out[0].Key != "disable|a" || same != 1 {
+		t.Fatalf("real new findings: introduced %v resolved %+v persisting %d", got, out, same)
 	}
 }
 

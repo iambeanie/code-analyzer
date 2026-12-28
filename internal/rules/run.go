@@ -458,35 +458,75 @@ func identity(f Finding) string { return f.Rule + "\x00" + f.File + "\x00" + f.K
 // line), as multisets. Introduced findings are in after but not before;
 // resolved ones the reverse. A finding in a renamed or moved file counts as
 // resolved in the old path and introduced in the new one.
+//
+// A finding inside a declaration has a key that starts with that symbol, so
+// renaming a function would resolve each finding inside it and introduce it
+// again. A resolved finding and an introduced one of the same rule and file
+// whose keys differ only in that symbol are therefore taken as one finding
+// that moved: it persists.
 func Compare(before, after []Finding) (introduced, resolved []Finding, persisting int) {
-	count := map[string]int{}
-	for _, f := range before {
-		count[identity(f)]++
-	}
-	for _, f := range after {
-		id := identity(f)
-		if count[id] > 0 {
-			count[id]--
-			persisting++
-			continue
-		}
-		f.Change = "introduced"
-		introduced = append(introduced, f)
-	}
-	left := map[string]int{}
-	for _, f := range after {
-		left[identity(f)]++
-	}
-	for _, f := range before {
-		id := identity(f)
-		if left[id] > 0 {
-			left[id]--
-			continue
-		}
-		f.Change = "resolved"
-		resolved = append(resolved, f)
-	}
+	introduced, persisting = unmatched(after, before, "introduced")
+	resolved, _ = unmatched(before, after, "resolved")
 	SortFindings(introduced)
 	SortFindings(resolved)
-	return introduced, resolved, persisting
+	introduced, resolved, moved := dropMoved(introduced, resolved)
+	return introduced, resolved, persisting + moved
+}
+
+// unmatched are the findings of fs with no partner of the same identity in
+// others (as multisets), marked with change; matched counts the rest.
+func unmatched(fs, others []Finding, change string) (out []Finding, matched int) {
+	count := map[string]int{}
+	for _, f := range others {
+		count[identity(f)]++
+	}
+	for _, f := range fs {
+		if id := identity(f); count[id] > 0 {
+			count[id]--
+			matched++
+			continue
+		}
+		f.Change = change
+		out = append(out, f)
+	}
+	return out, matched
+}
+
+// dropMoved pairs each introduced finding with a resolved one it could be
+// (see place), in order, and drops both; moved counts the pairs.
+func dropMoved(introduced, resolved []Finding) (in, out []Finding, moved int) {
+	gone := map[string]int{}
+	for _, f := range resolved {
+		if p, ok := place(f); ok {
+			gone[p]++
+		}
+	}
+	back := map[string]int{}
+	for _, f := range introduced {
+		if p, ok := place(f); ok && gone[p] > back[p] {
+			back[p]++
+			moved++
+			continue
+		}
+		in = append(in, f)
+	}
+	for _, f := range resolved {
+		if p, ok := place(f); ok && back[p] > 0 {
+			back[p]--
+			continue
+		}
+		out = append(out, f)
+	}
+	return in, out, moved
+}
+
+// place is a finding's identity with its enclosing symbol left out, for a
+// finding whose key starts with that symbol; others have none, and a rename
+// does not change their key.
+func place(f Finding) (string, bool) {
+	rest, ok := strings.CutPrefix(f.Key, f.Symbol+"|")
+	if f.Symbol == "" || !ok {
+		return "", false
+	}
+	return f.Rule + "\x00" + f.File + "\x00" + rest, true
 }

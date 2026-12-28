@@ -875,7 +875,10 @@ JSON report).
   names are read.
 - **Change mode:** findings are matched across revisions by rule, file and a
   line-independent key, so pre-existing defects never fail a change. A
-  finding in a moved file counts as resolved plus introduced.
+  finding in a moved file counts as resolved plus introduced. A finding
+  inside a renamed function is the same finding: one resolved and one
+  introduced by the same rule in the same file, whose keys differ only in
+  the enclosing symbol, are matched, and neither is reported.
 - **Defaults:** `--fail-on gate` in change mode. In snapshot mode the
   default is `none` (report only).
 - **Not covered:** redundant conditions need types and control flow. Mutation

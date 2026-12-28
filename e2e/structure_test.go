@@ -245,3 +245,34 @@ func TestStructureSwappedViolation(t *testing.T) {
 		}
 	}
 }
+
+// commitAll commits the work tree.
+func commitAll(t *testing.T, dir, msg string) {
+	t.Helper()
+	git(t, dir, "add", "-A")
+	git(t, dir, "commit", "-q", "-m", msg)
+}
+
+// A gate finding inside a function the change renamed is the same finding:
+// analyze does not report it as introduced. A second empty handler, added
+// in the same change, is.
+func TestRenamedSymbolKeepsItsFinding(t *testing.T) {
+	dir := t.TempDir()
+	git(t, dir, "init", "-q", "-b", "main")
+	retry := func(name string) string {
+		return "export function " + name + "(action: () => void): void {\n  try {\n    action();\n  } catch (e) {}\n}\n"
+	}
+	gofile(t, dir, map[string]string{"src/retry.ts": retry("retryConflict")})
+	commitAll(t, dir, "base")
+	quick := func(code int, want string) {
+		t.Helper()
+		r := cli(t, "analyze", "--repo", dir, "--base", "HEAD", "--working-tree", "--checks", "quick", "--debt-fail-on", "structure", "--no-cache")
+		if r.code != code || !strings.Contains(r.stdout, want) {
+			t.Errorf("exit %d, want %d and %q:\n%s", r.code, code, want, r.stdout)
+		}
+	}
+	gofile(t, dir, map[string]string{"src/retry.ts": retry("idempotent")})
+	quick(0, "introduced 0 gate")
+	gofile(t, dir, map[string]string{"src/retry.ts": retry("idempotent") + retry("another")})
+	quick(3, "defects: 1 gate introduced findings")
+}
